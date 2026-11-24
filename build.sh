@@ -240,20 +240,27 @@ if ! built spirv-cross; then
     -DSPIRV_CROSS_ENABLE_TESTS=OFF -DSPIRV_CROSS_ENABLE_C_API=ON
   cmake --build build -j"$JOBS"
   cmake --install build
-  # mpv looks for the C API under the name of the shared library. Point that name at the static libraries.
-  cat > "$PREFIX/lib/pkgconfig/spirv-cross-c-shared.pc" <<EOF
+)
+mark spirv-cross
+fi
+# mpv and libplacebo look for the C API under the name of the shared library (spirv-cross-c-shared).
+# Point that name at the static libraries. The version is the C API version from SPIRV-Cross's CMakeLists.txt
+# (libplacebo checks it). Written on every run, also when the libraries above were reused.
+SPIRV_CROSS_ABI="$(sed -n 's/^set(spirv-cross-abi-\(major\|minor\|patch\) \([0-9]*\)).*/\2/p' "$WORK/spirv-cross/CMakeLists.txt" | paste -sd.)"
+if [[ ! "$SPIRV_CROSS_ABI" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "error: could not read the C API version of SPIRV-Cross (got '$SPIRV_CROSS_ABI')" >&2
+  exit 1
+fi
+cat > "$PREFIX/lib/pkgconfig/spirv-cross-c-shared.pc" <<EOF
 prefix=$PREFIX
 libdir=\${prefix}/lib
 includedir=\${prefix}/include/spirv_cross
 Name: spirv-cross-c-shared
 Description: C API for SPIRV-Cross (static)
-Version: 0.0.0
+Version: $SPIRV_CROSS_ABI
 Libs: -L\${libdir} -lspirv-cross-c -lspirv-cross-hlsl -lspirv-cross-msl -lspirv-cross-reflect -lspirv-cross-cpp -lspirv-cross-glsl -lspirv-cross-util -lspirv-cross-core -lstdc++
 Cflags: -I\${includedir}
 EOF
-)
-mark spirv-cross
-fi
 
 # --- shaderc (with glslang, SPIRV-Tools, SPIRV-Headers) ----------------
 if ! built shaderc; then
