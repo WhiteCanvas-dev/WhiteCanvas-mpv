@@ -10,6 +10,7 @@
 #   zlib (zlib)                        deflate data
 #   libass (ISC)                       subtitles, with FreeType (FTL), FriBidi (LGPL 2.1+), HarfBuzz (MIT)
 #   libplacebo (LGPL 2.1+)             required by mpv
+#   Vulkan-Headers (Apache-2.0 OR MIT) headers that libplacebo includes (Vulkan itself is not built in)
 #   shaderc (Apache-2.0), glslang (BSD-3-Clause and others), SPIRV-Tools (Apache-2.0),
 #   SPIRV-Headers (MIT), SPIRV-Cross (Apache-2.0)   shader translation for Direct3D 11
 #
@@ -88,6 +89,7 @@ fetch spirv-headers "$SPIRV_HEADERS_URL" "$SPIRV_HEADERS_SHA256"
 fetch libplacebo "$LIBPLACEBO_URL" "$LIBPLACEBO_SHA256"
 fetch jinja "$JINJA_URL" "$JINJA_SHA256"
 fetch markupsafe "$MARKUPSAFE_URL" "$MARKUPSAFE_SHA256"
+fetch vulkan-headers "$VULKAN_HEADERS_URL" "$VULKAN_HEADERS_SHA256"
 fetch mpv "$MPV_URL" "$MPV_SHA256"
 
 cat > "$WORK/cross.meson" <<EOF
@@ -295,12 +297,14 @@ mark shaderc
 fi
 
 # --- libplacebo -------------------------------------------------------
-# Direct3D 11 only. Its build scripts import jinja2 and markupsafe from 3rdparty/ (git submodules upstream).
+# Direct3D 11 only. Its build scripts import jinja2 and markupsafe from 3rdparty/, and its sources include the
+# Vulkan headers even when Vulkan is off (git submodules upstream).
 (
   cd "$WORK/libplacebo"
-  rm -rf 3rdparty/jinja 3rdparty/markupsafe
+  rm -rf 3rdparty/jinja 3rdparty/markupsafe 3rdparty/Vulkan-Headers
   ln -sfn "$WORK/jinja" 3rdparty/jinja
   ln -sfn "$WORK/markupsafe" 3rdparty/markupsafe
+  ln -sfn "$WORK/vulkan-headers" 3rdparty/Vulkan-Headers
   meson setup build "${MESON_COMMON[@]}" \
     -Dd3d11=enabled -Dshaderc=enabled -Dglslang=disabled -Dvulkan=disabled -Dopengl=disabled \
     -Dlcms=disabled -Ddovi=disabled -Dlibdovi=disabled -Dxxhash=disabled -Dunwind=disabled \
@@ -357,6 +361,7 @@ cp "$WORK/freetype/docs/FTL.TXT" "$L/FreeType-FTL.TXT"
 cp "$WORK/fribidi/COPYING" "$L/FriBidi-COPYING"
 cp "$WORK/harfbuzz/COPYING" "$L/HarfBuzz-COPYING"
 cp "$WORK/libplacebo/LICENSE" "$L/libplacebo-LICENSE"
+cp "$WORK/vulkan-headers/LICENSE.md" "$L/Vulkan-Headers-LICENSE.md"
 cp "$WORK/shaderc/LICENSE" "$L/shaderc-LICENSE"
 cp "$WORK/glslang/LICENSE.txt" "$L/glslang-LICENSE.txt"
 cp "$WORK/spirv-tools/LICENSE" "$L/SPIRV-Tools-LICENSE"
@@ -370,7 +375,8 @@ cp "$WORK/spirv-cross/LICENSE" "$L/SPIRV-Cross-LICENSE"
   echo "Built with: FFmpeg $FFMPEG_VERSION, dav1d $DAV1D_VERSION, zlib $ZLIB_VERSION, nv-codec-headers $NVCODEC_VERSION,"
   echo "  libass $LIBASS_VERSION, FreeType $FREETYPE_VERSION, FriBidi $FRIBIDI_VERSION, HarfBuzz $HARFBUZZ_VERSION,"
   echo "  libplacebo $LIBPLACEBO_VERSION, shaderc $SHADERC_VERSION, SPIRV-Cross $SPIRV_CROSS_VERSION,"
-  echo "  glslang $GLSLANG_VERSION, SPIRV-Tools $SPIRV_TOOLS_VERSION, SPIRV-Headers $SPIRV_HEADERS_VERSION"
+  echo "  glslang $GLSLANG_VERSION, SPIRV-Tools $SPIRV_TOOLS_VERSION, SPIRV-Headers $SPIRV_HEADERS_VERSION,"
+  echo "  Vulkan-Headers $VULKAN_HEADERS_VERSION (headers only)"
   echo
   echo "mpv meson options:"
   printf '  %s\n' "${MPV_FLAGS[@]}"

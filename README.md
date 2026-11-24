@@ -20,6 +20,7 @@ The library is licensed under the **GNU Lesser General Public License version 2.
 | [FriBidi](https://github.com/fribidi/fribidi) | LGPL 2.1 or later | Subtitle text direction |
 | [HarfBuzz](https://harfbuzz.github.io/) | MIT | Subtitle text shaping |
 | [libplacebo](https://code.videolan.org/videolan/libplacebo) | LGPL 2.1 or later | Required by mpv |
+| [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Apache-2.0 OR MIT | Headers that libplacebo includes (Vulkan itself is not built in) |
 | [shaderc](https://github.com/google/shaderc) | Apache-2.0 | Shader translation for Direct3D 11 |
 | [glslang](https://github.com/KhronosGroup/glslang) | BSD-3-Clause and others (see its license file) | Used by shaderc |
 | [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools) | Apache-2.0 | Used by shaderc |
