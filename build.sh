@@ -35,11 +35,20 @@ PREFIX="$OUT/prefix"
 DIST="$OUT/dist"
 JOBS="$(nproc)"
 
-rm -rf "$WORK" "$PREFIX" "$DIST"
+# KEEP_PREFIX=1 keeps what earlier runs installed into out/prefix and skips rebuilding those libraries
+# (for working on the later steps). A release build always starts clean.
+if [[ "${KEEP_PREFIX:-0}" == 1 ]]; then
+  rm -rf "$WORK" "$DIST"
+else
+  rm -rf "$WORK" "$PREFIX" "$DIST"
+fi
 mkdir -p "$SRC" "$WORK" "$PREFIX/lib/pkgconfig" "$PREFIX/include" "$DIST/licenses" "$DIST/include"
 
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
+
+built() { [[ -f "$PREFIX/.built-$1" ]]; }
+mark() { touch "$PREFIX/.built-$1"; }
 
 # Downloads an archive (once), checks its sha256 when pinned, and unpacks it into $WORK/<name>.
 # Archives that GitHub names only by a tag or a commit are saved as <name>-<that name>.
@@ -88,6 +97,7 @@ cpp = '$CXX'
 ar = '$HOST-ar'
 strip = '$HOST-strip'
 windres = '$HOST-windres'
+dlltool = '$HOST-dlltool'
 pkg-config = 'pkg-config'
 
 [host_machine]
@@ -112,6 +122,7 @@ EOF
 MESON_COMMON=(--cross-file "$WORK/cross.meson" --prefix="$PREFIX" --libdir=lib --buildtype=release --default-library=static)
 
 # --- zlib -------------------------------------------------------------
+if ! built zlib; then
 (
   cd "$WORK/zlib"
   make -f win32/Makefile.gcc PREFIX="$HOST-" CC="$CC" -j"$JOBS" libz.a
@@ -128,13 +139,18 @@ Libs: -L\${libdir} -lz
 Cflags: -I\${includedir}
 EOF
 )
+mark zlib
+fi
 
 # --- dav1d ------------------------------------------------------------
+if ! built dav1d; then
 (
   cd "$WORK/dav1d"
   meson setup build "${MESON_COMMON[@]}" -Denable_tools=false -Denable_tests=false -Denable_examples=false
   ninja -C build -j"$JOBS" install
 )
+mark dav1d
+fi
 
 # --- nv-codec-headers -------------------------------------------------
 make -C "$WORK/nv-codec-headers" PREFIX="$PREFIX" install
@@ -157,29 +173,39 @@ FFMPEG_FLAGS=(
   --extra-cflags="-I$PREFIX/include"
   --extra-ldflags="-L$PREFIX/lib"
 )
+if ! built ffmpeg; then
 (
   cd "$WORK/ffmpeg"
   ./configure "${FFMPEG_FLAGS[@]}"
   make -j"$JOBS"
   make install
 )
+mark ffmpeg
+fi
 
 # --- FreeType ---------------------------------------------------------
+if ! built freetype; then
 (
   cd "$WORK/freetype"
   meson setup build "${MESON_COMMON[@]}" \
     -Dharfbuzz=disabled -Dpng=disabled -Dbzip2=disabled -Dbrotli=disabled -Dzlib=system -Dtests=disabled
   ninja -C build -j"$JOBS" install
 )
+mark freetype
+fi
 
 # --- FriBidi ----------------------------------------------------------
+if ! built fribidi; then
 (
   cd "$WORK/fribidi"
   meson setup build "${MESON_COMMON[@]}" -Ddocs=false -Dbin=false -Dtests=false
   ninja -C build -j"$JOBS" install
 )
+mark fribidi
+fi
 
 # --- HarfBuzz ---------------------------------------------------------
+if ! built harfbuzz; then
 (
   cd "$WORK/harfbuzz"
   meson setup build "${MESON_COMMON[@]}" \
@@ -188,9 +214,12 @@ FFMPEG_FLAGS=(
     -Dintrospection=disabled -Dbenchmark=disabled
   ninja -C build -j"$JOBS" install
 )
+mark harfbuzz
+fi
 
 # --- libass -----------------------------------------------------------
 # Fonts come from DirectWrite (the fonts installed in Windows); no fontconfig.
+if ! built libass; then
 (
   cd "$WORK/libass"
   ./configure --host="$HOST" --prefix="$PREFIX" CC="$CC" CXX="$CXX" \
@@ -198,8 +227,11 @@ FFMPEG_FLAGS=(
   make -j"$JOBS"
   make install
 )
+mark libass
+fi
 
 # --- SPIRV-Cross ------------------------------------------------------
+if ! built spirv-cross; then
 (
   cd "$WORK/spirv-cross"
   cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$WORK/toolchain.cmake" \
@@ -220,8 +252,11 @@ Libs: -L\${libdir} -lspirv-cross-c -lspirv-cross-hlsl -lspirv-cross-msl -lspirv-
 Cflags: -I\${includedir}
 EOF
 )
+mark spirv-cross
+fi
 
 # --- shaderc (with glslang, SPIRV-Tools, SPIRV-Headers) ----------------
+if ! built shaderc; then
 (
   cd "$WORK/shaderc"
   ln -sfn "$WORK/glslang" third_party/glslang
@@ -249,6 +284,8 @@ Libs: -L\${libdir} -lshaderc_combined -lstdc++
 Cflags: -I\${includedir}
 EOF
 )
+mark shaderc
+fi
 
 # --- libplacebo -------------------------------------------------------
 # Direct3D 11 only. Its build scripts import jinja2 and markupsafe from 3rdparty/ (git submodules upstream).

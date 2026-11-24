@@ -29,8 +29,28 @@ jobs:
           # mpv needs meson 1.3 or newer; pin the version so the build does not change under us
           sudo pip3 install --break-system-packages meson==1.6.1
 
+      # Builds that are not releases reuse the libraries an earlier run installed (out/prefix), so a change to the
+      # later steps does not rebuild everything. A release (tag) always builds from scratch.
+      - name: Restore the libraries built earlier
+        if: github.ref_type != 'tag'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/prefix
+          key: prefix-${{ hashFiles('versions.env') }}-${{ github.run_id }}
+          restore-keys: prefix-${{ hashFiles('versions.env') }}-
+
       - name: Build
+        env:
+          KEEP_PREFIX: ${{ github.ref_type != 'tag' && '1' || '0' }}
         run: ./build.sh
+
+      # Saved even when a later step of the build failed, so the next run starts from where this one got to.
+      - name: Save the libraries built so far
+        if: always() && github.ref_type != 'tag'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/prefix
+          key: prefix-${{ hashFiles('versions.env') }}-${{ github.run_id }}
 
       - name: Package
         id: pkg
