@@ -61,6 +61,8 @@ jobs:
           mkdir -p release
           cp README.md out/dist/
           (cd out/dist && zip -r -X "../../release/WhiteCanvas-mpv-$name-win64.zip" .)
+          # The DLL by itself too: the extension's packaging step downloads just this file and checks its sha256
+          cp out/dist/libmpv-2.dll release/
           cp out/sources/* release/
           git archive --format=tar.gz --prefix="WhiteCanvas-mpv-$name/" -o "release/WhiteCanvas-mpv-$name-build-scripts.tar.gz" HEAD
           (cd release && sha256sum ./* > SHA256SUMS.txt)
@@ -80,6 +82,7 @@ jobs:
             echo "libmpv for the WhiteCanvas \"mpv Player\" extension (Windows x64). LGPL 2.1 or later."
             echo
             echo "- \`WhiteCanvas-mpv-${{ steps.pkg.outputs.name }}-win64.zip\`: libmpv-2.dll, the headers, the licenses, and BUILDINFO.txt"
+            echo "- \`libmpv-2.dll\`: the same DLL by itself"
             echo "- The other files are the complete corresponding source: every source archive used, and the build scripts of this repository."
             echo
             echo '```'
